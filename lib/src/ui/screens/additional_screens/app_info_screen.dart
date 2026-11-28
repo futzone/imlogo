@@ -85,6 +85,13 @@ class AppInfoScreen extends ConsumerWidget {
                 style: AppText.body(14, color: AppColors.muted),
               ),
             ],
+            const SizedBox(height: 12),
+            // AI diktantlar ovozi: Gapiring modeli litsenziyasi (CC BY 4.0) manbani ko'rsatishni talab qiladi.
+            Text(
+              "AI diktantlar ovozi: Gapiring by Gapi (gapi.uz), an adaptation of Kyutai Pocket TTS, CC BY 4.0.",
+              textAlign: TextAlign.center,
+              style: AppText.body(12, color: AppColors.muted),
+            ),
             if (links.isNotEmpty) ...[
               Container(
                 height: 1,
