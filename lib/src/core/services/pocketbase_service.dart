@@ -16,10 +16,9 @@ class PocketBaseService {
         );
 
     final items = result.items.map((record) {
-      final audioFileName = record.data['audio'] as String?;
-      String? audioUrl;
-      if (audioFileName != null && audioFileName.isNotEmpty) {
-        audioUrl = pb.files.getUrl(record, audioFileName).toString();
+      String? fileUrl(String field) {
+        final name = record.data[field] as String?;
+        return name == null || name.isEmpty ? null : pb.files.getUrl(record, name).toString();
       }
 
       final text = record.data['text'] as String? ?? '';
@@ -32,7 +31,9 @@ class PocketBaseService {
         ageName: record.data['age'] ?? '',
         length: text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length,
         time: record.data['time'] ?? 0,
-        url: audioUrl,
+        url: fileUrl('audio'),
+        urlFemale: fileUrl('audio_female'),
+        ai: record.data['ai'] == true,
         createdDate: DateTime.tryParse(record.get<String>('created')),
       );
     }).toList();

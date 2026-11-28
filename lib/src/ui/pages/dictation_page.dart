@@ -17,7 +17,10 @@ import '../widgets/countdown_widget.dart';
 class DictationPage extends ConsumerStatefulWidget {
   final TextModel model;
 
-  const DictationPage({super.key, required this.model});
+  /// Ayol ovozi (faqat AI diktantlarda bor).
+  final bool female;
+
+  const DictationPage({super.key, required this.model, this.female = false});
 
   @override
   ConsumerState<DictationPage> createState() => _DictationPageState();
@@ -26,7 +29,7 @@ class DictationPage extends ConsumerStatefulWidget {
 class _DictationPageState extends ConsumerState<DictationPage> {
   int _time = 0;
 
-  get _source => UrlSource(widget.model.url ?? "");
+  get _source => UrlSource(widget.model.audioFor(female: widget.female) ?? "");
 
   final TextEditingController _textEditingController = TextEditingController();
 

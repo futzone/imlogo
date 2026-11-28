@@ -45,12 +45,20 @@ class MainCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      text.title,
-                      style: AppText.heading(
-                        context.isDesktop ? 20 : 17,
-                        weight: FontWeight.w600,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          text.title,
+                          style: AppText.heading(
+                            context.isDesktop ? 20 : 17,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                        if (text.ai) const _AiBadge(),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -94,6 +102,33 @@ class MainCard extends StatelessWidget {
             action,
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Sun'iy intellekt bilan ovozlashtirilgan diktant belgisi.
+class _AiBadge extends StatelessWidget {
+  const _AiBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Sun’iy intellekt bilan ovozlaştirilgan: erkak va ayol ovozi',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          gradient: AppColors.brandGradient,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.auto_awesome, size: 11, color: Colors.white),
+            const SizedBox(width: 4),
+            Text('AI', style: AppText.mono(10, color: Colors.white)),
+          ],
+        ),
       ),
     );
   }

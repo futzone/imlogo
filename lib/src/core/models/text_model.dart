@@ -6,12 +6,21 @@ class TextModel {
   final String ageName;
   final int length;
   final int time;
+  /// Erkak ovozi (oddiy diktantlarda — yagona audio).
   final String? url;
+
+  /// Ayol ovozi — faqat AI bilan ovozlashtirilgan diktantlarda.
+  final String? urlFemale;
+
+  /// Matn sun'iy intellekt (Gapiring TTS) bilan ovozlashtirilgan.
+  final bool ai;
   final DateTime? createdDate;
 
   TextModel({
     required this.id,
     this.url,
+    this.urlFemale,
+    this.ai = false,
     required this.text,
     required this.time,
     required this.title,
@@ -31,6 +40,8 @@ class TextModel {
       ageName: map['ageName'] ?? '',
       className: map['className'] ?? '',
       url: map['url'],
+      urlFemale: map['urlFemale'],
+      ai: map['ai'] == true,
       createdDate: map['createdDate'] != null
           ? DateTime.tryParse(map['createdDate'])
           : null,
@@ -55,9 +66,14 @@ class TextModel {
       'length': length,
       'time': time,
       'url': url,
+      'urlFemale': urlFemale,
+      'ai': ai,
       'createdDate': createdDate?.toIso8601String(),
     };
   }
+
+  /// Tanlangan ovoz audiosi: ayol ovozi bo'lmasa — erkak ovozi.
+  String? audioFor({required bool female}) => female && urlFemale != null ? urlFemale : url;
 
   String get formattedDate {
     if (createdDate == null) return '';

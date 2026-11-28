@@ -4,9 +4,10 @@ import 'package:dication/src/core/theme/app_theme.dart';
 import 'package:dication/src/ui/pages/dictation_page.dart';
 import 'package:dication/src/ui/widgets/app_buttons.dart';
 import 'package:dication/src/ui/widgets/app_scaffold.dart';
+import 'package:dication/src/ui/widgets/app_ui.dart';
 import 'package:flutter/material.dart';
 
-class BeforeStartScreen extends StatelessWidget {
+class BeforeStartScreen extends StatefulWidget {
   final TextModel model;
 
   const BeforeStartScreen({super.key, required this.model});
@@ -15,8 +16,18 @@ class BeforeStartScreen extends StatelessWidget {
     AppSheet.show(context, BeforeStartScreen(model: model));
   }
 
+  @override
+  State<BeforeStartScreen> createState() => _BeforeStartScreenState();
+}
+
+class _BeforeStartScreenState extends State<BeforeStartScreen> {
+  /// Ayol ovozi tanlangan (faqat AI diktantlarda).
+  bool _female = false;
+
+  TextModel get model => widget.model;
+
   void _start(BuildContext context) {
-    if (model.url == null) {
+    if (model.audioFor(female: _female) == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -26,7 +37,7 @@ class BeforeStartScreen extends StatelessWidget {
       );
       return;
     }
-    AppRouter.go(context, DictationPage(model: model));
+    AppRouter.go(context, DictationPage(model: model, female: _female && model.urlFemale != null));
   }
 
   @override
@@ -64,6 +75,17 @@ class BeforeStartScreen extends StatelessWidget {
               ],
             ),
           ),
+        if (model.urlFemale != null) ...[
+          const SizedBox(height: 8),
+          Text('OVOZ', style: AppText.label()),
+          const SizedBox(height: 6),
+          Segmented<bool>(
+            options: const {false: 'Erkak ovozi', true: 'Ayol ovozi'},
+            value: _female,
+            expand: true,
+            onChanged: (female) => setState(() => _female = female),
+          ),
+        ],
         const SizedBox(height: 12),
         Center(
           child: AppButton(
