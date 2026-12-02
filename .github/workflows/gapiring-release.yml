@@ -1,0 +1,193 @@
+name: Gapiring release (Windows + macOS + Android)
+
+# Gapiring ilovasi (gapiring/app) uçun alohida reliz. Imlo Go relizlariga aralaşmaydi:
+#   - teg: gapiring-v<versiya> (masalan gapiring-v1.0.0), Imlo Go'ning `v*` tegi bilan to'qnaşmaydi;
+#   - GitHub Release `make_latest: false` — releases/latest Imlo Go'ni körsatishda davom etadi;
+#   - PocketBase'da gapiring-windows / gapiring-macos / gapiring-android sifatida yoziladi,
+#     sayt /yuklab-olish/gapiring-<platforma> orqali oxirgi versiyaga yönaltiradi.
+on:
+  push:
+    tags:
+      - 'gapiring-v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'GitHub Release yaratish va PocketBase ga yozish (gapiring-v<pubspec versiyasi> tegi bilan)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gapiring-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.41.6
+
+defaults:
+  run:
+    working-directory: gapiring/app
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          full=$(sed -n 's/^version:[[:space:]]*\([^[:space:]]*\).*/\1/p' pubspec.yaml | head -n1)
+          [ -n "$full" ] || { echo "gapiring/app/pubspec.yaml da version topilmadi"; exit 1; }
+          name="${full%%+*}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tag=gapiring-v$name" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "gapiring-v$name" ]; then
+            echo "Teg ($GITHUB_REF_NAME) pubspec versiyasiga (gapiring-v$name) mos emas."
+            exit 1
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2.18.0
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - name: Normalizer tests
+        working-directory: gapiring/core
+        run: flutter pub get && flutter test
+
+  windows:
+    needs: [version, test]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2.18.0
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Bundle MSVC runtime DLLs
+        shell: pwsh
+        run: |
+          $dest = 'build\windows\x64\runner\Release'
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" $dest -Force
+          }
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$env:VERSION" windows\installer\gapiring.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "build\installer\Gapiring-Setup-$env:VERSION.exe" "dist\Gapiring-Windows-Setup-$env:VERSION.exe"
+          Copy-Item "build\installer\Gapiring-Setup-$env:VERSION.exe" "dist\Gapiring-Windows-Setup.exe"
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with: { name: gapiring-windows, path: gapiring/app/dist/*.exe, if-no-files-found: error }
+
+  macos:
+    needs: [version, test]
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2.18.0
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: |
+          flutter pub get
+          flutter build macos --release
+      # Notarizatsiya yöq: foydalanuvçi birinçi oçilişda «Open Anyway» yoki
+      # `xattr -dr com.apple.quarantine /Applications/Gapiring.app` qiladi (saytdagi dialog körsatadi).
+      - name: DMG (ad-hoc imzo)
+        run: |
+          stage="$RUNNER_TEMP/dmg"; mkdir -p "$stage" dist
+          cp -R build/macos/Build/Products/Release/Gapiring.app "$stage/"
+          codesign --force --deep --sign - "$stage/Gapiring.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname Gapiring -srcfolder "$stage" -ov -format UDZO "dist/Gapiring-macOS-$VERSION.dmg"
+          cp "dist/Gapiring-macOS-$VERSION.dmg" dist/Gapiring-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: gapiring-macos, path: gapiring/app/dist/*.dmg, if-no-files-found: error }
+
+  android:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2.18.0
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/Gapiring-Android-$VERSION.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Gapiring-Android.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/Gapiring-Android-armv7-$VERSION.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: gapiring-android, path: gapiring/app/dist/*.apk, if-no-files-found: error }
+
+  release:
+    needs: [version, windows, macos, android]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: ls -l dist
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2.2.2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Gapiring ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: 'false'
+          fail_on_unmatched_files: true
+          body: |
+            Gapiring — özbekça matnni ovozga aylantiruvçi ilova (Gapiring by Gapi, an adaptation of Kyutai Pocket TTS, CC BY 4.0).
+            Qöllanma va ornatişdagi ogohlantirişlarni ötiş: https://imlogo.uz/qollanma/gapiring
+          files: |
+            dist/Gapiring-Windows-Setup-${{ env.VERSION }}.exe
+            dist/Gapiring-Windows-Setup.exe
+            dist/Gapiring-macOS-${{ env.VERSION }}.dmg
+            dist/Gapiring-macOS.dmg
+            dist/Gapiring-Android-${{ env.VERSION }}.apk
+            dist/Gapiring-Android.apk
+            dist/Gapiring-Android-armv7-${{ env.VERSION }}.apk
+      - name: Register release in PocketBase
+        env:
+          RELEASE_TOKEN: ${{ secrets.IMLOGO_RELEASE_TOKEN }}
+          BASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download
+        run: |
+          [ -n "$RELEASE_TOKEN" ] || { echo "IMLOGO_RELEASE_TOKEN secret o'rnatilmagan"; exit 1; }
+          register() {
+            platform="$1"; file="$2"
+            size=$(stat -c%s "dist/$file")
+            body=$(jq -nc --arg p "$platform" --arg v "$VERSION" --arg u "$BASE_URL/$TAG/$file" --argjson s "$size" \
+              '{platform:$p, version:$v, url:$u, size:$s}')
+            echo "-> $body"
+            curl --fail-with-body -sS -X POST "https://admin.imlogo.uz/api/imlogo/releases" \
+              -H "Content-Type: application/json" -H "X-Release-Token: $RELEASE_TOKEN" -d "$body"
+            echo
+          }
+          register gapiring-windows "Gapiring-Windows-Setup-$VERSION.exe"
+          register gapiring-macos   "Gapiring-macOS-$VERSION.dmg"
+          register gapiring-android "Gapiring-Android-$VERSION.apk"

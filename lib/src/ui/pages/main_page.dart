@@ -13,6 +13,7 @@ import 'package:dication/src/ui/screens/home/home_view.dart';
 import 'package:dication/src/ui/screens/main_screens/app_header.dart';
 import 'package:dication/src/ui/screens/main_screens/dictation_list.dart';
 import 'package:dication/src/ui/screens/profile/profile_view.dart';
+import 'package:dication/src/ui/screens/gapiring/gapiring_view.dart';
 import 'package:dication/src/ui/screens/translator/translator_view.dart';
 import 'package:dication/src/ui/screens/typing/typing_view.dart';
 import 'package:dication/src/ui/shell/app_tab.dart';
@@ -68,6 +69,7 @@ class _MainPageState extends ConsumerState<MainPage> {
             AppTab.typing => TypingView(active: tab == AppTab.typing),
             AppTab.dictation => const DictationList(),
             AppTab.translator => const TranslatorView(),
+            AppTab.gapiring => const GapiringView(),
             AppTab.community => const CommunityView(),
             AppTab.profile => const ProfileView(),
           },

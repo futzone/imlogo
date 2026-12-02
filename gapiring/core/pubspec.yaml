@@ -1,0 +1,18 @@
+name: gapiring_core
+description: Gapiring v2 Uzbek TTS on-device engine (ONNX Runtime), text frontend, normalizer and model store.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  onnxruntime_v2: ^1.23.2+2
+  ffi: ^2.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
