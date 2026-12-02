@@ -27,7 +27,7 @@ abstract class TtsBackend {
 }
 
 const _protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const serverVersion = '1.0.0';
+const serverVersion = '1.0.2';
 
 class LocalServer {
   final TtsBackend backend;

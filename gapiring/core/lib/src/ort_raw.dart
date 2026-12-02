@@ -139,6 +139,10 @@ class Session {
 
   static Session open(String path, {int threads = 2}) {
     ensureOrtEnv();
+    if (Platform.isWindows) {
+      final s = OrtSession.fromAddress(_createSessionWindows(path, threads));
+      return Session._(s, s.outputNames);
+    }
     final opts = OrtSessionOptions()
       ..setIntraOpNumThreads(threads)
       ..setInterOpNumThreads(1)
@@ -146,6 +150,40 @@ class Session {
     final s = OrtSession.fromFile(File(path), opts);
     opts.release();
     return Session._(s, s.outputNames);
+  }
+
+  /// Windows'da ORT model yo'lini `wchar_t*` (UTF-16) kutadi. onnxruntime_v2'ning `OrtSession.fromFile`
+  /// esa UTF-8 beradi, shuning uchun yo'l xitoycha belgilarga aylanib "File doesn't exist" chiqadi.
+  /// Sessiyani C API orqali UTF-16 yo'l bilan o'zimiz ochamiz (faylni xotiraga nusxalamasdan).
+  static int _createSessionWindows(String path, int threads) {
+    final optsPP = calloc<ffi.Pointer<bg.OrtSessionOptions>>();
+    final sessPP = calloc<ffi.Pointer<bg.OrtSession>>();
+    final wpath = path.toNativeUtf16();
+    ffi.Pointer<bg.OrtSessionOptions> opts = ffi.nullptr;
+    try {
+      OrtStatus.checkOrtStatus(_api.ref.CreateSessionOptions
+          .asFunction<bg.OrtStatusPtr Function(ffi.Pointer<ffi.Pointer<bg.OrtSessionOptions>>)>()(optsPP));
+      opts = optsPP.value;
+      OrtStatus.checkOrtStatus(_api.ref.SetIntraOpNumThreads
+          .asFunction<bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtSessionOptions>, int)>()(opts, threads));
+      OrtStatus.checkOrtStatus(_api.ref.SetInterOpNumThreads
+          .asFunction<bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtSessionOptions>, int)>()(opts, 1));
+      OrtStatus.checkOrtStatus(_api.ref.SetSessionGraphOptimizationLevel
+          .asFunction<bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtSessionOptions>, int)>()(
+              opts, GraphOptimizationLevel.ortEnableAll.value));
+      OrtStatus.checkOrtStatus(_api.ref.CreateSession.asFunction<
+              bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtEnv>, ffi.Pointer<ffi.Char>, ffi.Pointer<bg.OrtSessionOptions>,
+                  ffi.Pointer<ffi.Pointer<bg.OrtSession>>)>()(
+          OrtEnv.instance.ptr, wpath.cast<ffi.Char>(), opts, sessPP));
+      return sessPP.value.address;
+    } finally {
+      if (opts != ffi.nullptr) {
+        _api.ref.ReleaseSessionOptions.asFunction<void Function(ffi.Pointer<bg.OrtSessionOptions>)>()(opts);
+      }
+      calloc.free(optsPP);
+      calloc.free(sessPP);
+      malloc.free(wpath);
+    }
   }
 
   /// Runs the graph; returns all outputs by name. Inputs are not released.

@@ -167,6 +167,16 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
             _divider(),
+            _Row(
+              title: 'Yangilanishlar',
+              hint: "Yangilanishlar haqida xabardor bo'lish uchun: t.me/qahorovz",
+              trailing: GhostButton(
+                label: 'Telegram',
+                icon: Icons.send_rounded,
+                onPressed: () => launchUrl(Uri.parse('https://t.me/qahorovz')),
+              ),
+            ),
+            _divider(),
             _Row(title: 'Maxfiylik', hint: "Matn va audio faqat shu qurilmada qayta ishlanadi, hech qayerga yuborilmaydi."),
           ]),
         ]),
